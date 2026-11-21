@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { dateInputToAppIso } from "@/lib/format-time";
 import { createClient } from "@/lib/supabase/server";
 import { writeDismissal } from "@/lib/crm/dismissed-insights";
 import { NEW_LEAD_DISMISS_KEY } from "@/lib/data/new-leads";
@@ -85,6 +86,25 @@ export async function snoozeTask(taskId: string, days: number) {
 
   const next = new Date(Date.now() + Math.max(1, days) * 24 * 60 * 60 * 1000).toISOString();
   const { error } = await supabase.from("tasks").update({ due_at: next }).eq("id", taskId).eq("owner_id", user.id);
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath("/");
+  revalidatePath("/contacts");
+  return { ok: true as const };
+}
+
+// Sets (or clears, with null) the due date of one or more to-dos. dateStr
+// is a calendar day (YYYY-MM-DD) in her time zone.
+export async function setTasksDueDate(taskIds: string[], dateStr: string | null) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false as const, error: "Not signed in" };
+  if (taskIds.length === 0) return { ok: true as const };
+  if (dateStr !== null && !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return { ok: false as const, error: "Pick a date" };
+
+  const due_at = dateStr ? dateInputToAppIso(dateStr) : null;
+  const { error } = await supabase.from("tasks").update({ due_at }).in("id", taskIds).eq("owner_id", user.id);
   if (error) return { ok: false as const, error: error.message };
   revalidatePath("/");
   revalidatePath("/contacts");

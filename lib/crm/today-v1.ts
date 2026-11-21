@@ -40,9 +40,16 @@ export function daysOutLabel(iso: string, now = new Date()): string {
 export function taskDueLabel(dueAt: string | null, now = new Date()): string | null {
   if (!dueAt) return null;
   const days = calendarDaysFromToday(dueAt, now);
-  if (days <= 0) return "Today";
-  if (days === 1) return "in 1 day";
-  return `in ${days} days`;
+  if (days < 0) return `Overdue · ${formatLocal(dueAt, "MMM d")}`;
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days < 7) return formatLocal(dueAt, "EEEE");
+  return formatLocal(dueAt, "MMM d");
+}
+
+// Due today, overdue, or no date: what belongs on Today's To Dos.
+export function isTaskDueNow(dueAt: string | null, now = new Date()): boolean {
+  return !dueAt || calendarDaysFromToday(dueAt, now) <= 0;
 }
 
 export function leadAgeLabel(leadDate: string | null, now = new Date()): string {

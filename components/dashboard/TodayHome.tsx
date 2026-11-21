@@ -28,7 +28,7 @@ export function TodayHome({
   const greeting = timeOfDayGreeting();
   const leads = buildTextAndNextLeads(today.newLeads);
   const upcoming = today.calendar.slice(0, 5);
-  const tasks = openTasksForToday(today.myTasks);
+  const tasks = openTasksForToday(today.myTasks, 30);
 
   return (
     <div className={cn(TODAY_STACK_DESKTOP, "overflow-x-hidden")}>
