@@ -162,7 +162,7 @@ export function TodayTodosCard({ tasks }: { tasks: WorklistTask[] }) {
                     )}
                   >
                     <CalendarDays size={13} />
-                    {due ? (due === "Today" ? "Due today" : due) : "Add date"}
+                    {due ?? "Add date"}
                   </button>
                 </div>
                 {editing === task.id && (

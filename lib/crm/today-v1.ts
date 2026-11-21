@@ -40,11 +40,12 @@ export function daysOutLabel(iso: string, now = new Date()): string {
 export function taskDueLabel(dueAt: string | null, now = new Date()): string | null {
   if (!dueAt) return null;
   const days = calendarDaysFromToday(dueAt, now);
-  if (days < 0) return `Overdue · ${formatLocal(dueAt, "MMM d")}`;
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
-  if (days < 7) return formatLocal(dueAt, "EEEE");
-  return formatLocal(dueAt, "MMM d");
+  // Always the weekday and full date, e.g. "Wed 11/25/2026".
+  const date = formatLocal(dueAt, "EEE MM/dd/yyyy");
+  if (days < 0) return `Overdue · ${date}`;
+  if (days === 0) return `Today · ${date}`;
+  if (days === 1) return `Tomorrow · ${date}`;
+  return date;
 }
 
 // Due today, overdue, or no date: what belongs on Today's To Dos.
