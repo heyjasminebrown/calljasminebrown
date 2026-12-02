@@ -60,7 +60,7 @@ export function TodayHome({
         </div>
       </div>
       <TodayOutreachCard result={scorecard} />
-      <TodayTodosCard tasks={tasks} />
+      <TodayTodosCard tasks={tasks} doneTasks={today.doneTasks} />
       <section data-today-home="needs-you" className="flex min-w-0 flex-col gap-3">
         <h2 className={TODAY_LABEL}>Needs you</h2>
         {today.bookingRequests.map((request) => (

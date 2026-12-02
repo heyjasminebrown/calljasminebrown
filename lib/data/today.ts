@@ -82,7 +82,35 @@ export type WorklistTask = {
   contactName: string | null;
   phone: string | null;
   late: boolean;
+  completedAt?: string | null;
 };
+
+// Tasks checked off in the last 7 days (newest first), so an accidental
+// check can be found and undone from Today.
+async function getRecentlyDoneTasks(): Promise<WorklistTask[]> {
+  const supabase = await createClient();
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const { data } = await supabase
+    .from("tasks")
+    .select("id, title, due_at, completed_at, contact_id, contacts(first_name, last_name, phone)")
+    .not("completed_at", "is", null)
+    .gte("completed_at", since)
+    .order("completed_at", { ascending: false })
+    .limit(30);
+  return (data ?? []).map((t) => {
+    const contact = t.contacts as unknown as { first_name: string; last_name: string; phone: string | null } | null;
+    return {
+      id: t.id,
+      title: t.title,
+      dueAt: t.due_at,
+      contactId: t.contact_id,
+      contactName: contact ? `${contact.first_name} ${contact.last_name}`.trim() : null,
+      phone: contact?.phone ?? null,
+      late: false,
+      completedAt: t.completed_at,
+    };
+  });
+}
 
 async function getMyTasksGroup(): Promise<WorklistTask[]> {
   const supabase = await createClient();
@@ -219,7 +247,7 @@ export async function getTodayData() {
   const { data: stagesData } = await supabase.from("pipeline_stages").select("*").order("sort_order", { ascending: true });
   const stages = (stagesData ?? []) as PipelineStage[];
 
-  const [calls, repliesOwedResult, myTasks, registeredNoFollowUp, statStrip, newLeads, bookingRequests, abandonedBookings, quietLeads, spamConversations, upcomingMeetings] =
+  const [calls, repliesOwedResult, myTasks, registeredNoFollowUp, statStrip, newLeads, bookingRequests, abandonedBookings, quietLeads, spamConversations, upcomingMeetings, doneTasks] =
     await Promise.all([
       getCallsGroup(),
       getRepliesOwedGroup(),
@@ -232,6 +260,7 @@ export async function getTodayData() {
       getQuietLeadsGroup(),
       listConversations({ spam: true }),
       listUpcomingMeetings({ days: 14, limit: 8 }),
+      getRecentlyDoneTasks(),
     ]);
 
   // Every CRM meeting in the next two weeks: online bookings, meetings
@@ -249,6 +278,7 @@ export async function getTodayData() {
     calls,
     repliesOwed: repliesOwedResult,
     myTasks,
+    doneTasks,
     registeredNoFollowUp,
     statStrip,
     newLeads: newLeads.contacts,
