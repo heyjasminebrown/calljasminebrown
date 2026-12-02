@@ -61,6 +61,10 @@ export function BulkImportContactsModal({
   const hasSource = validRows.some((r) => r.leadSource);
   const hasTags = validRows.some((r) => r.tags.length > 0);
   const hasNotes = validRows.some((r) => r.notes);
+  // Tags named in the file's Tags column, with how many rows have each.
+  const fileTags = [...validRows.flatMap((r) => r.tags).reduce((m, t) => m.set(t, (m.get(t) ?? 0) + 1), new Map<string, number>())].sort(
+    (a, b) => b[1] - a[1],
+  );
 
   async function createTag() {
     if (!newTagName.trim()) return;
@@ -221,7 +225,7 @@ export function BulkImportContactsModal({
                     <tr key={r.line} className="border-b border-neutral-50 last:border-0">
                       <td className="px-2 py-1.5">{fullName({ first_name: r.firstName ?? "", last_name: r.lastName }) || "—"}</td>
                       <td className="px-2 py-1.5">{r.email ?? "—"}</td>
-                      <td className="px-2 py-1.5">{r.phone ?? "—"}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5">{r.phone ?? "—"}</td>
                       <td className="px-2 py-1.5">
                         {r.relationshipType ? RELATIONSHIP_TYPE_LABELS[r.relationshipType] : <span className="text-neutral-300">{RELATIONSHIP_TYPE_LABELS[relationshipType]}</span>}
                       </td>
@@ -322,7 +326,16 @@ export function BulkImportContactsModal({
             </div>
 
             <div>
-              <Label>Tag everyone imported with {tagIds.length > 0 && <span className="font-normal text-neutral-400">({tagIds.length} selected)</span>}</Label>
+              {fileTags.length > 0 && (
+                <p className="mb-2 rounded-xl bg-[#f5e6dc] px-3 py-2 text-[13px] text-[#34223a]">
+                  <span className="font-semibold">Tags from your file</span> (added automatically to those rows):{" "}
+                  {fileTags.map(([name, count]) => `${name} (${count})`).join(", ")}
+                </p>
+              )}
+              <Label>
+                {fileTags.length > 0 ? "Also tag everyone imported with" : "Tag everyone imported with"}{" "}
+                {tagIds.length > 0 && <span className="font-normal text-neutral-400">({tagIds.length} selected)</span>}
+              </Label>
               {creatingTag ? (
                 <div className="flex gap-2">
                   <Input autoFocus placeholder="New tag name" value={newTagName} onChange={(e) => setNewTagName(e.target.value)} />
