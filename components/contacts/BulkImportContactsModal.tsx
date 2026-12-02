@@ -42,7 +42,13 @@ export function BulkImportContactsModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState(0);
-  const [result, setResult] = useState<{ created: number; matched: number; failed: number } | null>(null);
+  const [result, setResult] = useState<{
+    created: number;
+    matched: number;
+    failed: number;
+    matchedContacts: { id: string; name: string; rowName: string }[];
+    failedRows: { line: number; name: string }[];
+  } | null>(null);
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -87,7 +93,13 @@ export function BulkImportContactsModal({
     setSaving(true);
     setError("");
     const tagNames = tags.filter((t) => tagIds.includes(t.id)).map((t) => t.name);
-    const totals = { created: 0, matched: 0, failed: 0 };
+    const totals = {
+      created: 0,
+      matched: 0,
+      failed: 0,
+      matchedContacts: [] as { id: string; name: string; rowName: string }[],
+      failedRows: [] as { line: number; name: string }[],
+    };
     let done = 0;
     setProgress(0);
     try {
@@ -103,6 +115,8 @@ export function BulkImportContactsModal({
         totals.created += outcome.created;
         totals.matched += outcome.matched;
         totals.failed += outcome.failed;
+        totals.matchedContacts.push(...outcome.matchedContacts);
+        totals.failedRows.push(...outcome.failedRows);
         done += batch.length;
         setProgress(done);
       }
@@ -125,12 +139,35 @@ export function BulkImportContactsModal({
   if (result) {
     return (
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4">
-        <div className="w-full max-w-sm rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
+        <div className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
           <p className="font-serif text-xl font-semibold text-neutral-900">Import complete</p>
-          <div className="mt-3 space-y-1 text-sm text-neutral-600">
+          <div className="mt-3 min-h-0 flex-1 space-y-1 overflow-y-auto text-sm text-neutral-600">
             <p>{result.created} new contact{result.created === 1 ? "" : "s"} added</p>
-            <p>{result.matched} already existed — matched by email/phone and updated</p>
-            {result.failed > 0 && <p className="text-amber-600">{result.failed} couldn&apos;t be matched or created</p>}
+            <p>{result.matched} already existed — matched by email/phone and updated{result.matched > 0 ? ":" : ""}</p>
+            {result.matchedContacts.length > 0 && (
+              <ul className="ml-1 space-y-0.5 pb-1">
+                {result.matchedContacts.map((m) => (
+                  <li key={m.id}>
+                    <a href={`/contacts/${m.id}`} target="_blank" rel="noopener" className="font-medium text-[#34223a] hover:underline">
+                      {m.name}
+                    </a>
+                    {m.rowName.toLowerCase() !== m.name.toLowerCase() && <span className="text-neutral-400"> (in your file as {m.rowName})</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {result.failed > 0 && (
+              <>
+                <p className="text-amber-600">{result.failed} couldn&apos;t be matched or created:</p>
+                <ul className="ml-1 text-amber-600">
+                  {result.failedRows.map((f) => (
+                    <li key={f.line}>
+                      Row {f.line}: {f.name}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
           <Button onClick={onClose} className="mt-5 w-full">
             Done

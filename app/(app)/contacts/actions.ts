@@ -157,6 +157,10 @@ export async function bulkImportContacts(
   let created = 0;
   let matched = 0;
   let failed = 0;
+  // Who was already in the CRM (name as on file, and as in the row).
+  const matchedContacts: { id: string; name: string; rowName: string }[] = [];
+  const failedRows: { line: number; name: string }[] = [];
+  const rowName = (r: ParsedContactRow) => [r.firstName, r.lastName].filter(Boolean).join(" ") || r.email || r.phone || `Row ${r.line}`;
 
   // Sequential, not Promise.all - two rows for the same person must not
   // both miss each other and create duplicates.
@@ -176,6 +180,7 @@ export async function bulkImportContacts(
     });
     if (!result) {
       failed++;
+      failedRows.push({ line: row.line, name: rowName(row) });
       continue;
     }
     // Someone already on file keeps their Type and Stage unless the file
@@ -197,7 +202,11 @@ export async function bulkImportContacts(
       }
     }
     if (result.wasCreated) created++;
-    else matched++;
+    else {
+      matched++;
+      const onFile = result.existing ? [result.existing.first_name, result.existing.last_name].filter(Boolean).join(" ") : "";
+      matchedContacts.push({ id: result.id, name: onFile || rowName(row), rowName: rowName(row) });
+    }
     // Someone already on file keeps their Source - unless they don't have one.
     if (!result.wasCreated && row.leadSource) {
       await supabase.from("contacts").update({ lead_source: row.leadSource }).eq("id", result.id).is("lead_source", null);
@@ -217,7 +226,7 @@ export async function bulkImportContacts(
     }
   }
 
-  return { ok: true as const, created, matched, failed };
+  return { ok: true as const, created, matched, failed, matchedContacts, failedRows };
 }
 
 // Folds `mergeId` into `keepId` - calls, texts, deals, tasks, notes, tags,
