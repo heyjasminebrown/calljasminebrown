@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { listContacts } from "@/lib/data/contacts";
+import { formatLocal } from "@/lib/format-time";
 import { parseContactFilterParams } from "@/lib/crm/contact-filter-params";
 import { formatPhone, RELATIONSHIP_TYPE_LABELS } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
@@ -8,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 // email/mailing tool (Eventbrite's own contact list import, Mailchimp,
 // etc.) actually wants. Never includes unsubscribe_token or owner_id -
 // those are internal, not something that belongs in a downloaded file.
-const HEADERS = ["First Name", "Last Name", "Email", "Secondary Email", "Phone", "Tags", "Type", "Stage", "Source", "Lead Date"];
+const HEADERS = ["First Name", "Last Name", "Email", "Secondary Email", "Phone", "Tags", "Type", "Stage", "Source", "Lead Date", "Next Follow-up"];
 
 function csvCell(value: string): string {
   if (/[",\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
@@ -44,7 +45,8 @@ export async function GET(request: NextRequest) {
       RELATIONSHIP_TYPE_LABELS[c.relationship_type] ?? c.relationship_type,
       c.pipeline_stages?.name ?? "",
       c.lead_source ?? "",
-      c.lead_date ? c.lead_date.slice(0, 10) : "",
+      c.lead_date ? formatLocal(c.lead_date, "yyyy-MM-dd") : "",
+      c.next_follow_up_at ? formatLocal(c.next_follow_up_at, "yyyy-MM-dd") : "",
     ]);
   }
 
