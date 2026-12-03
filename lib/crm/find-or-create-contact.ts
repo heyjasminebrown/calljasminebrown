@@ -1,3 +1,4 @@
+import { looksLikeContactInfo } from "@/lib/crm/name-check";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { phonesMatch } from "@/lib/phone";
 import { syncContactToQuo } from "@/lib/quo/sync-contact";
@@ -134,7 +135,8 @@ export async function findOrCreateContact(
     .from("contacts")
     .insert({
       owner_id: ownerId,
-      first_name: input.firstName?.trim() || email || phone || "Unknown",
+      // No name known -> empty (shows "No name"), never the phone or email.
+      first_name: looksLikeContactInfo(input.firstName) ? "" : input.firstName?.trim() || "",
       last_name: input.lastName?.trim() || "",
       email,
       secondary_email: secondaryEmail,
@@ -157,7 +159,8 @@ export async function findOrCreateContact(
   if (phone && !input.skipQuoSync) {
     await syncContactToQuo(admin, {
       id: created.id,
-      first_name: input.firstName?.trim() || email || phone || "Unknown",
+      // No name known -> empty (shows "No name"), never the phone or email.
+      first_name: looksLikeContactInfo(input.firstName) ? "" : input.firstName?.trim() || "",
       last_name: input.lastName?.trim() || "",
       phone,
       email,
@@ -186,7 +189,7 @@ async function enrichContact(
 ) {
   const patch: Record<string, string> = {};
 
-  if (hasPlaceholderName(contact) && incoming.firstName?.trim()) {
+  if (hasPlaceholderName(contact) && incoming.firstName?.trim() && !looksLikeContactInfo(incoming.firstName)) {
     patch.first_name = incoming.firstName.trim();
     if (incoming.lastName?.trim()) patch.last_name = incoming.lastName.trim();
   }

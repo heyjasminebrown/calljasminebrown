@@ -2,6 +2,7 @@
 
 // NOT mounted. Today home is queue-first cards — no black Up Next hero.
 
+import { NO_NAME } from "@/lib/utils";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Send, Phone, Clock, Check } from "lucide-react";
@@ -36,8 +37,8 @@ export function UpNextCard({
   const router = useRouter();
   const { toast, showToast } = useToast();
   const [handled, setHandled] = useState(false);
-  const firstName = item?.name.split(" ")[0] ?? "";
-  const lastName = item?.name.split(" ").slice(1).join(" ") ?? "";
+  const firstName = !item || item.name === NO_NAME ? "" : (item.name.split(" ")[0] ?? "");
+  const lastName = !item || item.name === NO_NAME ? "" : (item.name.split(" ").slice(1).join(" ") ?? "");
   const hasDraft = !!overrideDraft || !!draftTemplate;
   const [draft, setDraft] = useState(
     () => overrideDraft ?? (draftTemplate ? applyMergeFields(draftTemplate.body, { first_name: firstName, last_name: lastName }) : ""),

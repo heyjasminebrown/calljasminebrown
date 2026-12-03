@@ -1,5 +1,6 @@
 "use client";
 
+import { NO_NAME } from "@/lib/utils";
 import { useState } from "react";
 import { Phone, MessageSquare, Mail, CalendarPlus, CalendarClock, Instagram } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -53,7 +54,7 @@ export function QuickActions({
   const [scheduling, setScheduling] = useState(false);
   const [sendingSchedulingLink, setSendingSchedulingLink] = useState(false);
   const [messagingInstagram, setMessagingInstagram] = useState(false);
-  const firstName = contactName.split(" ")[0] ?? "";
+  const firstName = contactName === NO_NAME ? "" : (contactName.split(" ")[0] ?? "");
 
   return (
     <div className="flex gap-2">

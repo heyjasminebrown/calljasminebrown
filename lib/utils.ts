@@ -11,8 +11,11 @@ export function initials(firstName: string, lastName?: string | null) {
   return (a + b).toUpperCase() || "?";
 }
 
+// Contacts with no name (e.g. created from an unknown number) show "No name".
+export const NO_NAME = "No name";
+
 export function fullName(c: { first_name: string; last_name?: string | null }) {
-  return [c.first_name, c.last_name].filter(Boolean).join(" ").trim();
+  return [c.first_name, c.last_name].filter(Boolean).join(" ").trim() || NO_NAME;
 }
 
 function asMetaString(value: unknown): string {
@@ -47,7 +50,8 @@ export function displayPersonName(name: string): string {
 }
 
 export function displayFullName(c: { first_name: string; last_name?: string | null }): string {
-  return displayPersonName(fullName(c));
+  const name = fullName(c);
+  return name === NO_NAME ? name : displayPersonName(name);
 }
 
 function firstNameToken(value: string): string {

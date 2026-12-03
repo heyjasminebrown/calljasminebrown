@@ -1,8 +1,15 @@
 import { z } from "zod";
+import { looksLikeContactInfo, NAME_IS_CONTACT_INFO } from "@/lib/crm/name-check";
 
 export const contactSchema = z.object({
-  first_name: z.string().min(1, "First name is required"),
-  last_name: z.string().optional(),
+  first_name: z
+    .string()
+    .min(1, "First name is required")
+    .refine((v) => !looksLikeContactInfo(v), NAME_IS_CONTACT_INFO),
+  last_name: z
+    .string()
+    .optional()
+    .refine((v) => !looksLikeContactInfo(v), NAME_IS_CONTACT_INFO),
   email: z.union([z.string().email(), z.literal("")]).optional(),
   phone: z.string().optional(),
   secondary_phone: z.string().optional(),

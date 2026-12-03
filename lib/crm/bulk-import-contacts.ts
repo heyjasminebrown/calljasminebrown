@@ -1,4 +1,5 @@
 import type { RelationshipType } from "@/types/database";
+import { looksLikeContactInfo } from "@/lib/crm/name-check";
 import { RELATIONSHIP_TYPE_LABELS, PIPELINE_STAGE_NAMES } from "@/lib/utils";
 
 export interface ParsedContactRow {
@@ -237,6 +238,7 @@ export function parseBulkContacts(text: string): { rows: ParsedContactRow[]; unm
     if (secondaryEmailRaw && !secondaryEmail) errors.push(`Doesn't look like a valid secondary email: "${secondaryEmailRaw}"`);
     if (!email && !phone) errors.push("No email or phone - can't match or create a contact without one");
     if (!firstName && !lastName) errors.push("No name");
+    else if (looksLikeContactInfo(firstName) || looksLikeContactInfo(lastName)) errors.push("The name is a phone number or email - put the person's name there instead");
 
     let leadDate: string | null = null;
     const leadDateRaw = byField.leadDate || null;
