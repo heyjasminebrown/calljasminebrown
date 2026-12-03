@@ -141,6 +141,8 @@ export type ContactListFilters = {
   hasFollowUp?: boolean;
   missingFollowUp?: boolean;
   overdueFollowUp?: boolean;
+  followUpFrom?: string;
+  followUpTo?: string;
   archived?: "active" | "archived" | "all";
   hasNotes?: boolean;
   missingNotes?: boolean;
@@ -199,6 +201,8 @@ export async function listContacts(filters: ContactListFilters) {
   if (filters.hasFollowUp) query = query.not("next_follow_up_at", "is", null);
   if (filters.missingFollowUp) query = query.is("next_follow_up_at", null);
   if (filters.overdueFollowUp) query = query.not("next_follow_up_at", "is", null).lt("next_follow_up_at", new Date().toISOString());
+  if (filters.followUpFrom) query = query.gte("next_follow_up_at", filters.followUpFrom);
+  if (filters.followUpTo) query = query.not("next_follow_up_at", "is", null).lt("next_follow_up_at", filters.followUpTo);
   if (filters.city) query = query.ilike("city", `%${filters.city}%`);
   if (filters.state) query = query.ilike("state", `%${filters.state}%`);
   if (filters.minBudget) query = query.gte("budget_max", filters.minBudget);
@@ -347,6 +351,8 @@ function hasRestrictiveFilters(filters: ContactListFilters): boolean {
       filters.hasFollowUp ||
       filters.missingFollowUp ||
       filters.overdueFollowUp ||
+      filters.followUpFrom ||
+      filters.followUpTo ||
       filters.hasNotes ||
       filters.missingNotes ||
       filters.birthdayMonth ||

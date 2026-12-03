@@ -7,6 +7,7 @@ import {
 } from "@/lib/crm/contact-filter-params";
 import { SHEET_PARAM_KEYS } from "@/lib/crm/contact-filter-params";
 import { sourceFilterByValue } from "@/lib/crm/contact-sources";
+import { followUpFilterLabel } from "@/lib/crm/follow-up-filter";
 import type { PipelineStage, RelationshipType, Tag } from "@/types/database";
 import { RELATIONSHIP_TYPE_LABELS } from "@/lib/utils";
 
@@ -103,7 +104,13 @@ function formatFilterValue(key: string, raw: string, stages: PipelineStage[], ta
     if (raw === NOT_FILTERED_BY_REGISTRATION) return null;
     return `Registered: ${raw}`;
   }
-  if (key === "newSince") return `Last ${raw} days`;
+  if (key === "newSince") return `Added in the last ${raw} days`;
+  if (key === "leadFrom") return `Added from ${raw}`;
+  if (key === "leadTo") return `Added through ${raw}`;
+  if (key === "followup") {
+    const label = followUpFilterLabel(raw);
+    return label ? `Follow-up: ${label}` : null;
+  }
   if (key === "source") {
     const labels = raw.split(",").filter(Boolean).map((s) => sourceFilterByValue(s)?.label ?? s);
     return labels.length ? `Source: ${labels.join(", ")}` : null;

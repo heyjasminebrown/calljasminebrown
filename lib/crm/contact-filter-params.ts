@@ -1,4 +1,5 @@
 import type { ContactSort } from "@/lib/data/contacts";
+import { followUpRange } from "@/lib/crm/follow-up-filter";
 import type { ContactQueue } from "@/lib/crm/contact-queues";
 import type { ContactGender } from "@/lib/crm/contact-gender";
 
@@ -37,6 +38,9 @@ export type ContactFilterParams = {
   hasFollowUp?: boolean;
   missingFollowUp?: boolean;
   overdueFollowUp?: boolean;
+  // Overdue / today / this week / next 7 days (see follow-up-filter.ts).
+  followUpFrom?: string;
+  followUpTo?: string;
   archived?: "active" | "archived" | "all";
   hasNotes?: boolean;
   missingNotes?: boolean;
@@ -83,7 +87,9 @@ export function parseContactFilterParams(sp: URLSearchParams): ContactFilterPara
     missingEmail: email === "0",
     hasFollowUp: followup === "1",
     missingFollowUp: followup === "0",
-    overdueFollowUp: followup === "overdue",
+    overdueFollowUp: false,
+    followUpFrom: followUpRange(followup)?.from,
+    followUpTo: followUpRange(followup)?.to,
     archived: (sp.get("archived") as ContactFilterParams["archived"]) ?? undefined,
     hasNotes: notes === "1",
     missingNotes: notes === "0",
@@ -116,7 +122,7 @@ export const SHEET_PARAM_KEYS = [
 // any left empty). Must list every section in ContactFiltersSheet, or that
 // section's choices are silently dropped. "gender" stays so Apply clears an
 // old gender filter from a saved link.
-export const CONTACTS_V2_FILTER_KEYS = ["source", "type", "stage", "tags", "event", "phone", "email", "gender"] as const;
+export const CONTACTS_V2_FILTER_KEYS = ["source", "type", "stage", "tags", "event", "phone", "email", "gender", "followup", "newSince", "leadFrom", "leadTo"] as const;
 
 function parseContactGender(raw: string | null): ContactGender | undefined {
   if (raw === "women" || raw === "men" || raw === "unknown") return raw;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { FOLLOW_UP_FILTERS } from "@/lib/crm/follow-up-filter";
 import { useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { Select } from "@/components/ui";
@@ -84,6 +85,8 @@ export function ContactFiltersSheet({
     entries.source = sourceDraftValue(entries.source);
     return entries;
   });
+  // "Between dates" picked but no dates typed yet.
+  const [customAdded, setCustomAdded] = useState(false);
 
   function set(key: string, value: string) {
     setDraft((prev) => {
@@ -255,6 +258,84 @@ export function ContactFiltersSheet({
               </label>
             ))}
             <p className="text-[12px] text-neutral-400">Checking both shows people with a phone and an email.</p>
+          </div>
+        </Section>
+
+        <Section title="Follow-up" selected={draft.followup ? 1 : 0}>
+          <div className="space-y-2">
+            {[{ value: "", label: "Any" }, ...FOLLOW_UP_FILTERS].map((f) => (
+              <label key={f.value || "any"} className="flex items-center gap-2.5 text-[14px] text-neutral-800">
+                <input
+                  type="radio"
+                  name="followup"
+                  checked={(draft.followup ?? "") === f.value}
+                  onChange={() => set("followup", f.value)}
+                  className="h-4 w-4 accent-[#34223a]"
+                />
+                {f.label}
+              </label>
+            ))}
+            <p className="text-[12px] text-neutral-400">Uses each contact&apos;s Next follow-up date. Sort by Follow-up date to see the soonest first.</p>
+          </div>
+        </Section>
+
+        <Section title="Date added" selected={draft.newSince || draft.leadFrom || draft.leadTo ? 1 : 0}>
+          <div className="space-y-2">
+            {[
+              { value: "", label: "Any time" },
+              { value: "7", label: "Last 7 days" },
+              { value: "30", label: "Last 30 days" },
+              { value: "90", label: "Last 90 days" },
+            ].map((o) => (
+              <label key={o.value || "any"} className="flex items-center gap-2.5 text-[14px] text-neutral-800">
+                <input
+                  type="radio"
+                  name="added"
+                  checked={(draft.newSince ?? "") === o.value && !draft.leadFrom && !draft.leadTo && !customAdded}
+                  onChange={() => {
+                    setCustomAdded(false);
+                    set("leadFrom", "");
+                    set("leadTo", "");
+                    set("newSince", o.value);
+                  }}
+                  className="h-4 w-4 accent-[#34223a]"
+                />
+                {o.label}
+              </label>
+            ))}
+            <label className="flex items-center gap-2.5 text-[14px] text-neutral-800">
+              <input
+                type="radio"
+                name="added"
+                checked={customAdded || !!draft.leadFrom || !!draft.leadTo}
+                onChange={() => {
+                  setCustomAdded(true);
+                  set("newSince", "");
+                }}
+                className="h-4 w-4 accent-[#34223a]"
+              />
+              Between dates
+            </label>
+            {(customAdded || draft.leadFrom || draft.leadTo) && (
+              <div className="flex flex-wrap items-center gap-2 pl-6 text-[13px] text-neutral-600">
+                <input
+                  type="date"
+                  value={draft.leadFrom ?? ""}
+                  onChange={(e) => set("leadFrom", e.target.value)}
+                  className="rounded-lg border border-neutral-200 bg-white px-2 py-1"
+                  aria-label="Added from"
+                />
+                to
+                <input
+                  type="date"
+                  value={draft.leadTo ?? ""}
+                  onChange={(e) => set("leadTo", e.target.value)}
+                  className="rounded-lg border border-neutral-200 bg-white px-2 py-1"
+                  aria-label="Added through"
+                />
+              </div>
+            )}
+            <p className="text-[12px] text-neutral-400">Uses each contact&apos;s Date (when they came in).</p>
           </div>
         </Section>
       </div>

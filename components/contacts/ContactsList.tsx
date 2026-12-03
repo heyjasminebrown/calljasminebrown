@@ -13,7 +13,9 @@ import { campaignsTextHref } from "@/lib/crm/campaigns-handoff";
 import { sourceChipLabel } from "@/lib/crm/contact-sources";
 import { openQuoCall } from "@/lib/quo/call-link";
 import { threadHref } from "@/lib/crm/inbox-href";
-import { fullName, initials, formatPhone, RELATIONSHIP_TYPE_LABELS, stageColor, stageTint, relationshipTypeColor, relationshipTypeTint } from "@/lib/utils";
+import { cn, fullName, initials, formatPhone, RELATIONSHIP_TYPE_LABELS, stageColor, stageTint, relationshipTypeColor, relationshipTypeTint } from "@/lib/utils";
+import { calendarDaysFromToday } from "@/lib/crm/today-v1";
+import { formatLocal } from "@/lib/format-time";
 import { ColorPill } from "@/components/ui/ColorPill";
 import type { ContactGroupBy } from "@/lib/crm/contact-filter-params";
 import type { ContactSegment, ContactWithRelations, PipelineStage, Tag } from "@/types/database";
@@ -152,7 +154,7 @@ function ContactsTable({
     // "Referral Partner" 125px, "Original Email List" 136px); every row is its own
     // grid, so only fixed or fr tracks keep the columns aligned.
     <div className="overflow-x-auto rounded-[16px] border border-[#ddd7da] bg-white">
-      <div className="grid min-w-[1140px] grid-cols-[20px_minmax(150px,1.3fr)_128px_minmax(170px,1.7fr)_136px_100px_32px_32px_96px_148px] items-center gap-3 border-b border-[#ddd7da] px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[.06em] text-neutral-400">
+      <div className="grid min-w-[1260px] grid-cols-[20px_minmax(150px,1.3fr)_128px_minmax(170px,1.7fr)_136px_100px_32px_32px_96px_108px_148px] items-center gap-3 border-b border-[#ddd7da] px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[.06em] text-neutral-400">
         <input
           type="checkbox"
           checked={allSelected}
@@ -171,6 +173,7 @@ function ContactsTable({
         <span className="text-center">Text</span>
         <span className="text-center">Call</span>
         <span>Last touch</span>
+        <span>Follow-up</span>
         <span>Source</span>
       </div>
       {contacts.map((contact) => {
@@ -179,7 +182,7 @@ function ContactsTable({
         return (
           <div
             key={contact.id}
-            className="grid min-w-[1140px] grid-cols-[20px_minmax(150px,1.3fr)_128px_minmax(170px,1.7fr)_136px_100px_32px_32px_96px_148px] items-center gap-3 border-b border-neutral-100 px-4 py-3 last:border-b-0"
+            className="grid min-w-[1260px] grid-cols-[20px_minmax(150px,1.3fr)_128px_minmax(170px,1.7fr)_136px_100px_32px_32px_96px_108px_148px] items-center gap-3 border-b border-neutral-100 px-4 py-3 last:border-b-0"
           >
             <input
               type="checkbox"
@@ -245,6 +248,7 @@ function ContactsTable({
               </>
             )}
             <span className="truncate text-[13px] text-neutral-500">{lastActivityLabels[contact.id] ?? "—"}</span>
+            <FollowUpCell at={contact.next_follow_up_at} />
             <div className="min-w-0">{source ? <Chip>{source}</Chip> : <Dash />}</div>
           </div>
         );
@@ -349,4 +353,15 @@ function Chip({ children }: { children: React.ReactNode }) {
 
 function Dash() {
   return <span className="text-[13px] text-neutral-300">—</span>;
+}
+
+// Next follow-up date: "Mon 12/07"; red when it's past.
+function FollowUpCell({ at }: { at: string | null | undefined }) {
+  if (!at) return <Dash />;
+  const days = calendarDaysFromToday(at);
+  return (
+    <span className={cn("truncate text-[13px]", days < 0 ? "font-medium text-red-600" : days === 0 ? "font-medium text-[#34223a]" : "text-neutral-600")} title={formatLocal(at, "EEEE MM/dd/yyyy")}>
+      {days === 0 ? "Today" : formatLocal(at, "EEE MM/dd")}
+    </span>
+  );
 }

@@ -15,11 +15,11 @@ export const SORT_OPTIONS: { value: string; label: string }[] = [
   { value: "updated_desc", label: "Recently updated" },
   { value: "created_desc", label: "Recently added" },
   { value: "created_asc", label: "Oldest added" },
-  { value: "lead_date_desc", label: "Lead date (newest)" },
-  { value: "lead_date_asc", label: "Lead date (oldest)" },
+  { value: "lead_date_desc", label: "Date (newest)" },
+  { value: "lead_date_asc", label: "Date (oldest)" },
   { value: "name_asc", label: "Name (A-Z)" },
   { value: "name_desc", label: "Name (Z-A)" },
-  { value: "follow_up_asc", label: "Follow-up date" },
+  { value: "follow_up_asc", label: "Follow-up date (soonest)" },
   { value: "tag_asc", label: "Tag (A-Z)" },
 ];
 
@@ -116,7 +116,7 @@ export function ContactFilters({
           <SlidersHorizontal size={16} className="text-neutral-500" /> Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
         </button>
         {!compact && selectSlot}
-        {!panel && (
+        {(
           <div className="relative shrink-0">
             <button
               type="button"
