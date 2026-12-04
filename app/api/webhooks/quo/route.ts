@@ -3,7 +3,6 @@ import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyQuoSignature } from "@/lib/quo/verify-signature";
 import { parseQuoCall, parseQuoMessage } from "@/lib/quo/parse-event";
-import { findOrCreateContact } from "@/lib/crm/find-or-create-contact";
 import { upsertActivity, patchActivityMetadata } from "@/lib/crm/activities";
 import { analyzeContactActivity } from "@/lib/ai/analyze-contact";
 import { createOrGetTranscript, runExtraction } from "@/lib/data/meeting-transcripts";
@@ -12,6 +11,7 @@ import { recordOptOut, isOptOutMessage } from "@/lib/crm/consent";
 import { isIncludedQuoNumber } from "@/lib/quo/phone-filter";
 import { detectSpam, isNumberAllowlisted, hasRecentMissedCallBurst, getDisabledSpamReasons, type SpamCheckResult } from "@/lib/crm/spam-signals";
 import { reportFailure } from "@/lib/errors/report-failure";
+import { holdQuoEvent, patchHeldCall, resolveQuoContact } from "@/lib/crm/held-numbers";
 import { warmColdProspectOnReply } from "@/lib/crm/warm-on-reply";
 
 // Extraction (a Claude call over the full transcript) runs after the
@@ -62,17 +62,32 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ received: true, skipped: "excluded phone number" });
       }
 
-      const contact = await findOrCreateContact(admin, OWNER_ID, {
-        phone: call.counterpartNumber,
-        leadSource: "Quo (auto-created from call)",
-      });
+      // Existing contact, or a new one only if Quo knows their name.
+      const contact = await resolveQuoContact(admin, OWNER_ID, call.counterpartNumber, body, "Quo (auto-created from call)");
       if (!contact) {
-        await reportFailure(
-          call.counterpartNumber
-            ? `Quo call from ${call.counterpartNumber} wasn't logged: couldn't match or create a contact`
-            : "Quo call wasn't logged: no phone number found in Quo's webhook payload",
-          { counterpart: call.counterpartNumber, raw: JSON.stringify(body) },
-        );
+        if (!call.counterpartNumber || !call.quoCallId) {
+          await reportFailure("Quo call wasn't logged: no phone number found in Quo's webhook payload", { raw: JSON.stringify(body) });
+        } else {
+          // No name anywhere: hold it under Messages -> Unknown numbers.
+          await holdQuoEvent(admin, OWNER_ID, {
+            phone: call.counterpartNumber,
+            kind: "call",
+            direction: call.direction === "none" ? "inbound" : call.direction,
+            body: describeCall(call),
+            occurredAt: call.occurredAt,
+            quoId: call.quoCallId,
+            metadata: {
+              quo_call_id: call.quoCallId,
+              status: call.status,
+              duration_seconds: call.durationSeconds,
+              recording_url: call.recordingUrl,
+              summary: call.summary,
+              transcript: call.transcript,
+              raw: body,
+            },
+          });
+          return NextResponse.json({ received: true, held: "unknown number" });
+        }
       }
       if (contact) {
         const spamCheck = await checkCallForSpam(admin, OWNER_ID, call);
@@ -137,11 +152,25 @@ export async function POST(request: NextRequest) {
       // No call logged yet (call.completed hasn't arrived, or never will -
       // seen on a call Quo's AI agent answered): log the call from this
       // event, then attach. A later call.completed merges into the same row.
+      // A held call (unknown number): attach it there.
+      if (!result && call.quoCallId && (await patchHeldCall(admin, OWNER_ID, call.quoCallId, patch))) {
+        return NextResponse.json({ received: true, held: "unknown number" });
+      }
       if (!result && call.quoCallId && call.counterpartNumber) {
-        const contact = await findOrCreateContact(admin, OWNER_ID, {
-          phone: call.counterpartNumber,
-          leadSource: "Quo (auto-created from call)",
-        });
+        const contact = await resolveQuoContact(admin, OWNER_ID, call.counterpartNumber, body, "Quo (auto-created from call)");
+        if (!contact) {
+          // Unknown and unnamed: hold the call (with what this event brought).
+          await holdQuoEvent(admin, OWNER_ID, {
+            phone: call.counterpartNumber,
+            kind: "call",
+            direction: call.direction === "none" ? "inbound" : call.direction,
+            body: describeCall(call),
+            occurredAt: call.occurredAt,
+            quoId: call.quoCallId,
+            metadata: { quo_call_id: call.quoCallId, recording_url: call.recordingUrl, summary: call.summary, transcript: call.transcript, [rawKey]: body },
+          });
+          return NextResponse.json({ received: true, held: "unknown number" });
+        }
         if (contact) {
           await upsertActivity(admin, OWNER_ID, contact.id, "quo", "quo_call_id", call.quoCallId, {
             type: "call",
@@ -228,17 +257,24 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ received: true, skipped: "excluded phone number" });
       }
 
-      const contact = await findOrCreateContact(admin, OWNER_ID, {
-        phone: msg.counterpartNumber,
-        leadSource: "Quo (auto-created from text)",
-      });
+      // Existing contact, or a new one only if Quo knows their name.
+      const contact = await resolveQuoContact(admin, OWNER_ID, msg.counterpartNumber, body, "Quo (auto-created from text)");
       if (!contact) {
-        await reportFailure(
-          msg.counterpartNumber
-            ? `Quo text from ${msg.counterpartNumber} wasn't logged: couldn't match or create a contact`
-            : "Quo text wasn't logged: no phone number found in Quo's webhook payload",
-          { counterpart: msg.counterpartNumber, raw: JSON.stringify(body) },
-        );
+        if (!msg.counterpartNumber || !msg.quoMessageId) {
+          await reportFailure("Quo text wasn't logged: no phone number found in Quo's webhook payload", { raw: JSON.stringify(body) });
+        } else {
+          // No name anywhere: hold it under Messages -> Unknown numbers.
+          await holdQuoEvent(admin, OWNER_ID, {
+            phone: msg.counterpartNumber,
+            kind: "text",
+            direction: msg.direction === "none" ? "inbound" : msg.direction,
+            body: msg.text,
+            occurredAt: msg.occurredAt,
+            quoId: msg.quoMessageId,
+            metadata: { quo_message_id: msg.quoMessageId, quo_event_type: eventType, raw: body },
+          });
+          return NextResponse.json({ received: true, held: "unknown number" });
+        }
       }
       else console.log("Quo text logged on contact", contact.id, contact.wasCreated ? "(new contact)" : "");
       if (contact) {

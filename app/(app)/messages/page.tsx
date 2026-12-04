@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { inboxOwedCount, listConversations, listTextableContacts } from "@/lib/data/messages";
 import { listMergeCandidates } from "@/lib/data/contacts";
+import { listHeldNumbers } from "@/lib/data/held-numbers";
 import { getUnmatchedInstagramThreads } from "@/lib/data/instagram";
 import { ConversationRow } from "@/components/messages/ConversationRow";
 import { NotOwedList } from "@/components/messages/NotOwedList";
@@ -26,9 +27,23 @@ export default async function MessagesPage({
   const spam = !hidden && spamParam === "1";
 
   if (!hidden && !spam) {
-    const [conversations, cookieStore] = await Promise.all([listConversations(), cookies()]);
+    const [conversations, cookieStore, held] = await Promise.all([listConversations(), cookies(), listHeldNumbers()]);
     return (
       <div className="lg:flex lg:min-h-0 lg:flex-1 lg:!shrink lg:flex-col lg:overflow-hidden lg:px-8 lg:pt-8 lg:pb-6">
+        {held.numbers.length > 0 && (
+          <Link
+            href="/messages/unknown"
+            className="mx-4 mt-3 flex shrink-0 items-center justify-between gap-3 rounded-xl border border-[#e3b79c] bg-[#f5e6dc] px-4 py-2.5 text-[14px] text-[#34223a] lg:mx-0 lg:mt-0 lg:mb-3"
+          >
+            <span>
+              <span className="font-semibold">
+                {held.numbers.length} unknown number{held.numbers.length === 1 ? "" : "s"}
+              </span>{" "}
+              texted or called. Add a name to add them as contacts.
+            </span>
+            <ChevronRight size={16} className="shrink-0" />
+          </Link>
+        )}
         <MessagesInbox
           threads={toSmsInboxThreads(conversations)}
           initialSeen={parseInboxSeen(cookieStore.get(INBOX_SEEN_COOKIE)?.value)}
